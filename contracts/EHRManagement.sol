@@ -1,8 +1,19 @@
-
 // SPDX-License-Identifier: MIT
+
 pragma solidity ^0.8.39;
 
 contract EHRManagement {
+
+    address public immutable admin;
+
+    constructor() {
+        admin = msg.sender;
+    }
+
+    modifier onlyAdmin() {
+        require(msg.sender == admin, "Only admin");
+        _;
+    }
 
     struct EHRRecord {
         uint256 recordId;
@@ -15,73 +26,50 @@ contract EHRManagement {
     mapping(address => bool) public registeredPatients;
     mapping(address => bool) public registeredProviders;
 
-    mapping(address => mapping(address => bool))
-        private providerAccess;
+    mapping(address => mapping(address => bool)) private providerAccess;
 
-    mapping(address => mapping(uint256 => EHRRecord))
-        private patientRecords;
+    mapping(address => EHRRecord[]) private patientRecords;
 
     mapping(address => uint256) public recordCount;
 
     event PatientRegistered(address indexed patient);
     event ProviderRegistered(address indexed provider);
-
-    event AccessGranted(
-        address indexed patient,
-        address indexed provider
-    );
-
-    event AccessRevoked(
-        address indexed patient,
-        address indexed provider
-    );
+    event AccessGranted(address indexed patient, address indexed provider);
+    event AccessRevoked(address indexed patient, address indexed provider);
 
     event RecordAdded(
         address indexed patient,
-        uint256 indexed recordId,
+        uint256 recordId,
         bytes32 contentHash,
         string encryptedCID,
-        uint256 timestamp
+        address uploadedBy
     );
 
     modifier onlyPatient() {
-        require(
-            registeredPatients[msg.sender],
-            "Patient not registered"
-        );
+        require(registeredPatients[msg.sender], "Patient not registered");
         _;
     }
 
     function registerPatient() external {
-        require(
-            !registeredPatients[msg.sender],
-            "Patient already registered"
-        );
+        require(!registeredPatients[msg.sender], "Patient already registered");
 
         registeredPatients[msg.sender] = true;
+
         emit PatientRegistered(msg.sender);
     }
 
-    function registerProvider() external {
-        require(
-            !registeredProviders[msg.sender],
-            "Provider already registered"
-        );
+    function registerProvider(address provider) external onlyAdmin {
+        require(provider != address(0), "Invalid provider address");
+        require(!registeredProviders[provider], "Provider already registered");
 
-        registeredProviders[msg.sender] = true;
-        emit ProviderRegistered(msg.sender);
+        registeredProviders[provider] = true;
+
+        emit ProviderRegistered(provider);
     }
 
     function grantAccess(address provider) external onlyPatient {
-        require(
-            registeredProviders[provider],
-            "Provider not registered"
-        );
-
-        require(
-            !providerAccess[msg.sender][provider],
-            "Access already granted"
-        );
+        require(registeredProviders[provider], "Provider not registered");
+        require(!providerAccess[msg.sender][provider], "Access already granted");
 
         providerAccess[msg.sender][provider] = true;
 
@@ -89,10 +77,7 @@ contract EHRManagement {
     }
 
     function revokeAccess(address provider) external onlyPatient {
-        require(
-            providerAccess[msg.sender][provider],
-            "Access not granted"
-        );
+        require(providerAccess[msg.sender][provider], "Access not granted");
 
         providerAccess[msg.sender][provider] = false;
 
@@ -109,63 +94,80 @@ contract EHRManagement {
     function addRecord(
         bytes32 contentHash,
         string calldata encryptedCID
-    ) external onlyPatient returns (uint256) {
+    ) external onlyPatient {
+        require(contentHash != bytes32(0), "Invalid content hash");
+        require(bytes(encryptedCID).length > 0, "Encrypted CID required");
 
-        require(
-            contentHash != bytes32(0),
-            "Invalid content hash"
+        uint256 newRecordId = recordCount[msg.sender] + 1;
+
+        patientRecords[msg.sender].push(
+            EHRRecord({
+                recordId: newRecordId,
+                contentHash: contentHash,
+                encryptedCID: encryptedCID,
+                createdAt: block.timestamp,
+                uploadedBy: msg.sender
+            })
         );
 
-        require(
-            bytes(encryptedCID).length > 0,
-            "Encrypted CID required"
-        );
-
-        recordCount[msg.sender]++;
-
-        uint256 newRecordId = recordCount[msg.sender];
-
-        patientRecords[msg.sender][newRecordId] = EHRRecord({
-            recordId: newRecordId,
-            contentHash: contentHash,
-            encryptedCID: encryptedCID,
-            createdAt: block.timestamp,
-            uploadedBy: msg.sender
-        });
+        recordCount[msg.sender] = newRecordId;
 
         emit RecordAdded(
             msg.sender,
             newRecordId,
             contentHash,
             encryptedCID,
-            block.timestamp
+            msg.sender
         );
+    }
 
-        return newRecordId;
+    function addRecordsBatch(
+        bytes32[] calldata contentHashes,
+        string[] calldata encryptedCIDs
+    ) external onlyPatient {
+        require(contentHashes.length > 0, "Batch cannot be empty");
+        require(
+            contentHashes.length == encryptedCIDs.length,
+            "Array length mismatch"
+        );
+        require(contentHashes.length <= 50, "Batch size exceeds limit");
+
+        for (uint256 i = 0; i < contentHashes.length; i++) {
+            require(contentHashes[i] != bytes32(0), "Invalid content hash");
+            require(bytes(encryptedCIDs[i]).length > 0, "Encrypted CID required");
+
+            uint256 newRecordId = recordCount[msg.sender] + 1;
+
+            patientRecords[msg.sender].push(
+                EHRRecord({
+                    recordId: newRecordId,
+                    contentHash: contentHashes[i],
+                    encryptedCID: encryptedCIDs[i],
+                    createdAt: block.timestamp,
+                    uploadedBy: msg.sender
+                })
+            );
+
+            recordCount[msg.sender] = newRecordId;
+
+            emit RecordAdded(
+                msg.sender,
+                newRecordId,
+                contentHashes[i],
+                encryptedCIDs[i],
+                msg.sender
+            );
+        }
     }
 
     function getRecord(
         address patient,
         uint256 recordId
-    )
-        external
-        view
-        returns (
-            uint256,
-            bytes32,
-            string memory,
-            uint256,
-            address
-        )
-    {
-        require(
-            registeredPatients[patient],
-            "Patient not registered"
-        );
+    ) external view returns (EHRRecord memory) {
+        require(registeredPatients[patient], "Patient not registered");
 
         require(
-            msg.sender == patient ||
-            providerAccess[patient][msg.sender],
+            msg.sender == patient || providerAccess[patient][msg.sender],
             "Access denied"
         );
 
@@ -174,16 +176,7 @@ contract EHRManagement {
             "Record does not exist"
         );
 
-        EHRRecord storage record =
-            patientRecords[patient][recordId];
-
-        return (
-            record.recordId,
-            record.contentHash,
-            record.encryptedCID,
-            record.createdAt,
-            record.uploadedBy
-        );
+        return patientRecords[patient][recordId - 1];
     }
 }
 
