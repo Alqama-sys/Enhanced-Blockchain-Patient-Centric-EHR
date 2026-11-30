@@ -1,0 +1,9 @@
+Batch_Size,Method,Trials,Average_Latency_ms,StdDev_Latency_ms,Average_Gas_Used,StdDev_Gas_Used,Average_Throughput_Records_Per_Second,Blockchain_Transactions_Per_Trial
+5,Individual,10,2.829,0.387,663730.20,8.39,1793.32,5
+5,Batch,10,0.847,0.097,531590.20,8.39,5968.81,1
+10,Individual,10,5.310,0.332,1293258.00,17.89,1889.37,10
+10,Batch,10,1.035,0.056,995141.00,17.89,9686.61,1
+20,Individual,10,10.280,0.264,2552323.20,14.09,1946.66,20
+20,Batch,10,1.568,0.159,1922256.20,14.09,12851.21,1
+50,Individual,10,25.357,0.228,6329456.40,25.17,1972.02,50
+50,Batch,10,3.044,0.196,4703578.40,25.17,16476.33,1
