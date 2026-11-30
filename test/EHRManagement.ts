@@ -5,6 +5,7 @@ import { network } from "hardhat";
 const { ethers } = await network.create();
 
 describe("EHRManagement", function () {
+
   async function deployEHR() {
     const [admin, patient, provider, unauthorizedUser] =
       await ethers.getSigners();
@@ -16,6 +17,7 @@ describe("EHRManagement", function () {
 
   it("Should assign the contract deployer as admin", async function () {
     const { ehr, admin } = await deployEHR();
+
     expect(await ehr.admin()).to.equal(admin.address);
   });
 
@@ -92,23 +94,25 @@ describe("EHRManagement", function () {
     expect(await ehr.hasAccess(patient.address, provider.address)).to.equal(false);
   });
 
-  it("Should add an encrypted EHR record", async function () {
+  it("Should add an EHR record using its content hash", async function () {
     const { ehr, patient } = await deployEHR();
 
     await ehr.connect(patient).registerPatient();
 
     const hash = ethers.keccak256(ethers.toUtf8Bytes("test-record"));
-    const cid = "bafybeigdemoencryptedrecord";
 
-    await expect(ehr.connect(patient).addRecord(hash, cid))
-      .to.emit(ehr, "RecordAdded");
+    await expect(ehr.connect(patient).addRecord(hash))
+      .to.emit(ehr, "RecordAdded")
+      .withArgs(patient.address, 1n, hash, patient.address);
 
     expect(await ehr.recordCount(patient.address)).to.equal(1n);
 
     const record = await ehr.connect(patient).getRecord(patient.address, 1);
 
-    expect(record[1]).to.equal(hash);
-    expect(record[2]).to.equal(cid);
+    expect(record.recordId).to.equal(1n);
+    expect(record.contentHash).to.equal(hash);
+    expect(record.uploadedBy).to.equal(patient.address);
+    expect(record.createdAt).to.be.greaterThan(0n);
   });
 
   it("Should allow an authorized provider to retrieve a record", async function () {
@@ -120,11 +124,11 @@ describe("EHRManagement", function () {
 
     const hash = ethers.keccak256(ethers.toUtf8Bytes("private-record"));
 
-    await ehr.connect(patient).addRecord(hash, "encrypted-cid");
+    await ehr.connect(patient).addRecord(hash);
 
     const record = await ehr.connect(provider).getRecord(patient.address, 1);
 
-    expect(record[1]).to.equal(hash);
+    expect(record.contentHash).to.equal(hash);
   });
 
   it("Should block an unauthorized provider from retrieving a record", async function () {
@@ -133,8 +137,7 @@ describe("EHRManagement", function () {
     await ehr.connect(patient).registerPatient();
 
     await ehr.connect(patient).addRecord(
-      ethers.keccak256(ethers.toUtf8Bytes("record")),
-      "encrypted-cid"
+      ethers.keccak256(ethers.toUtf8Bytes("record"))
     );
 
     await expect(
@@ -150,8 +153,7 @@ describe("EHRManagement", function () {
     await ehr.connect(patient).grantAccess(provider.address);
 
     await ehr.connect(patient).addRecord(
-      ethers.keccak256(ethers.toUtf8Bytes("record")),
-      "encrypted-cid"
+      ethers.keccak256(ethers.toUtf8Bytes("record"))
     );
 
     await ehr.connect(patient).revokeAccess(provider.address);
@@ -176,10 +178,19 @@ describe("EHRManagement", function () {
 
     await expect(
       ehr.connect(patient).addRecord(
-        ethers.keccak256(ethers.toUtf8Bytes("record")),
-        "encrypted-cid"
+        ethers.keccak256(ethers.toUtf8Bytes("record"))
       )
     ).to.be.revertedWith("Patient not registered");
   });
-});
 
+  it("Should reject an empty content hash", async function () {
+    const { ehr, patient } = await deployEHR();
+
+    await ehr.connect(patient).registerPatient();
+
+    await expect(
+      ehr.connect(patient).addRecord(ethers.ZeroHash)
+    ).to.be.revertedWith("Invalid content hash");
+  });
+
+});

@@ -1,9 +1,9 @@
 Batch_Size,Method,Average_Time_ms,Throughput_Records_Per_Second
-5,Individual,2.84,1762.79
-5,Batch,1.00,5009.11
-10,Individual,5.89,1697.76
-10,Batch,1.48,6745.68
-20,Individual,12.08,1655.40
-20,Batch,2.51,7980.76
-50,Individual,29.28,1707.89
-50,Batch,5.43,9213.24
+5,Individual,2.60,1922.95
+5,Batch,0.74,6741.70
+10,Individual,5.24,1909.03
+10,Batch,1.01,9897.59
+20,Individual,10.81,1849.36
+20,Batch,1.59,12588.18
+50,Individual,26.75,1869.27
+50,Batch,3.08,16211.76

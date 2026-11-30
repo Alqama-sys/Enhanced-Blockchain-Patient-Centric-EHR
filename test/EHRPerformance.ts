@@ -26,8 +26,11 @@ describe("EHR Performance Benchmark", function () {
                 const [patient] = await ethers.getSigners();
 
                 // Deploy contracts outside the measurement period.
-                const individualEHR = await ethers.deployContract("EHRManagement");
-                const batchEHR = await ethers.deployContract("EHRManagement");
+                const individualEHR =
+                    await ethers.deployContract("EHRManagement");
+
+                const batchEHR =
+                    await ethers.deployContract("EHRManagement");
 
                 await individualEHR.connect(patient).registerPatient();
                 await batchEHR.connect(patient).registerPatient();
@@ -35,13 +38,10 @@ describe("EHR Performance Benchmark", function () {
                 const hashes = Array.from(
                     { length: batchSize },
                     (_, i) => ethers.keccak256(
-                        ethers.toUtf8Bytes(`performance-${batchSize}-${i + 1}`)
+                        ethers.toUtf8Bytes(
+                            `performance-${batchSize}-${i + 1}`
+                        )
                     )
-                );
-
-                const cids = Array.from(
-                    { length: batchSize },
-                    (_, i) => `performance-encrypted-cid-${i + 1}`
                 );
 
                 // Measure individual upload workload.
@@ -49,25 +49,24 @@ describe("EHR Performance Benchmark", function () {
 
                 for (let i = 0; i < batchSize; i++) {
 
-                    const tx = await individualEHR.connect(patient).addRecord(
-                        hashes[i],
-                        cids[i]
-                    );
+                    const tx = await individualEHR
+                        .connect(patient)
+                        .addRecord(hashes[i]);
 
                     await tx.wait();
                 }
 
                 const individualEnd = performance.now();
 
-                individualTotalTime += individualEnd - individualStart;
+                individualTotalTime +=
+                    individualEnd - individualStart;
 
                 // Measure batch upload workload.
                 const batchStart = performance.now();
 
-                const batchTx = await batchEHR.connect(patient).addRecordsBatch(
-                    hashes,
-                    cids
-                );
+                const batchTx = await batchEHR
+                    .connect(patient)
+                    .addRecordsBatch(hashes);
 
                 await batchTx.wait();
 
@@ -85,8 +84,11 @@ describe("EHR Performance Benchmark", function () {
                 ).to.equal(BigInt(batchSize));
             }
 
-            const averageIndividualTime = individualTotalTime / trials;
-            const averageBatchTime = batchTotalTime / trials;
+            const averageIndividualTime =
+                individualTotalTime / trials;
+
+            const averageBatchTime =
+                batchTotalTime / trials;
 
             const individualThroughput =
                 batchSize / (averageIndividualTime / 1000);

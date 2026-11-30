@@ -1,4 +1,3 @@
-
 import { expect } from "chai";
 import { network } from "hardhat";
 
@@ -20,13 +19,16 @@ describe("EHR Gas Benchmark", function () {
             const [baselinePatient] = await ethers.getSigners();
             const [batchPatient] = await ethers.getSigners();
 
-            const baselineEHR = await ethers.deployContract("EHRManagement");
-            const batchEHR = await ethers.deployContract("EHRManagement");
+            const baselineEHR =
+                await ethers.deployContract("EHRManagement");
+
+            const batchEHR =
+                await ethers.deployContract("EHRManagement");
 
             await baselineEHR.connect(baselinePatient).registerPatient();
             await batchEHR.connect(batchPatient).registerPatient();
 
-            // Generate identical synthetic record data.
+            // Generate identical synthetic record hashes.
             const hashes = Array.from(
                 { length: batchSize },
                 (_, i) => ethers.keccak256(
@@ -34,20 +36,14 @@ describe("EHR Gas Benchmark", function () {
                 )
             );
 
-            const cids = Array.from(
-                { length: batchSize },
-                (_, i) => `benchmark-encrypted-cid-${i + 1}`
-            );
-
             // Baseline: upload records individually.
             let individualGas = 0n;
 
             for (let i = 0; i < batchSize; i++) {
 
-                const tx = await baselineEHR.connect(baselinePatient).addRecord(
-                    hashes[i],
-                    cids[i]
-                );
+                const tx = await baselineEHR
+                    .connect(baselinePatient)
+                    .addRecord(hashes[i]);
 
                 const receipt = await tx.wait();
 
@@ -59,10 +55,9 @@ describe("EHR Gas Benchmark", function () {
             }
 
             // Proposed: upload all records in one batch.
-            const batchTx = await batchEHR.connect(batchPatient).addRecordsBatch(
-                hashes,
-                cids
-            );
+            const batchTx = await batchEHR
+                .connect(batchPatient)
+                .addRecordsBatch(hashes);
 
             const batchReceipt = await batchTx.wait();
 
@@ -73,7 +68,7 @@ describe("EHR Gas Benchmark", function () {
             const batchGas = batchReceipt.gasUsed;
             const gasSaved = individualGas - batchGas;
 
-            // Verify that both methods stored the same number of records.
+            // Verify both methods stored the same number of records.
             expect(
                 await baselineEHR.recordCount(baselinePatient.address)
             ).to.equal(BigInt(batchSize));

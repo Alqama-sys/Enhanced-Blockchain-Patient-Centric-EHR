@@ -45,3 +45,12 @@ env/
 # IDE
 .idea/
 .vscode/
+
+# PT068 sensitive local data
+keys/
+data/
+ipfs-test/
+*.pem
+*.key
+*.enc
+*.backup
